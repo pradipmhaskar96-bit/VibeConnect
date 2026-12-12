@@ -3,12 +3,10 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>VibeConnect Global - Free Random Video Call & Live Chat India</title>
-<meta name="description" content="Talk to strangers online for free on VibeConnect Global. Instant 1-on-1 random video call, live text chat, and make new friends across India and the world.">
-<meta name="keywords" content="random video call, talk to strangers, free video chat India, online friends, live video call, VibeConnect">
+<title>VibeConnect Global - Free Random Video Call & Live Chat</title>
+<meta name="description" content="Free 1-on-1 random video call, live chat, filters, and games to make new friends online across India and globally.">
+<meta name="keywords" content="random video call, talk to strangers, free video chat India, online friends, VibeConnect">
 <meta name="robots" content="index, follow">
-<meta property="og:title" content="VibeConnect Global - Random Video Call & Friends">
-<meta property="og:description" content="Connect instantly with new people via free live video call and chat.">
 <style>
 *{box-sizing:border-box;margin:0;padding:0;font-family:sans-serif}
 body{background:#120e29;color:#fff;height:100vh;display:flex;flex-direction:column;overflow:hidden}
@@ -17,24 +15,28 @@ h1{color:#ff4b6e;font-size:19px}
 .stats{display:flex;gap:8px;align-items:center}
 .badge{background:#241e4d;padding:5px 12px;border-radius:20px;font-size:12px}
 #login{flex:1;display:flex;align-items:center;justify-content:center;padding:20px}
-.card{background:#1b163b;padding:25px;border-radius:16px;width:100%;max-width:380px;display:flex;flex-direction:column;gap:12px;border:1px solid #ff4b6e}
-input{padding:12px;border-radius:10px;border:1px solid #444;background:#0f0c24;color:#fff;font-size:14px}
-button{padding:11px 18px;border:none;border-radius:25px;background:#ff4b6e;color:#fff;font-weight:bold;cursor:pointer;font-size:13px}
+.card{background:#1b163b;padding:22px;border-radius:16px;width:100%;max-width:390px;display:flex;flex-direction:column;gap:11px;border:1px solid #ff4b6e}
+input,select{padding:11px;border-radius:10px;border:1px solid #444;background:#0f0c24;color:#fff;font-size:14px}
+button{padding:10px 16px;border:none;border-radius:25px;background:#ff4b6e;color:#fff;font-weight:bold;cursor:pointer;font-size:13px}
 button:disabled{opacity:0.5;cursor:not-allowed}
-#app{display:none;flex:1;padding:12px;gap:12px;overflow:hidden}
-.v-box{flex:2;display:flex;flex-direction:column;gap:10px;background:#0a0818;border-radius:14px;padding:10px}
+#app{display:none;flex:1;padding:10px;gap:10px;overflow:hidden}
+.v-box{flex:2;display:flex;flex-direction:column;gap:8px;background:#0a0818;border-radius:14px;padding:10px}
 .screens{flex:1;position:relative;background:#000;border-radius:10px;overflow:hidden;display:flex;align-items:center;justify-content:center}
 #rv{width:100%;height:100%;object-fit:cover;display:none}
-#lv{width:150px;height:110px;object-fit:cover;position:absolute;bottom:10px;right:10px;border:2px solid #ff4b6e;border-radius:8px;transform:scaleX(-1);background:#222;z-index:10}
-.btns{display:flex;justify-content:center;gap:8px;flex-wrap:wrap}
-.c-box{flex:1;display:flex;flex-direction:column;background:#1b163b;border-radius:14px;padding:12px;min-width:260px;gap:10px}
+#lv{width:145px;height:105px;object-fit:cover;position:absolute;bottom:10px;right:10px;border:2px solid #ff4b6e;border-radius:8px;transform:scaleX(-1);background:#222;z-index:10;transition:filter 0.3s}
+.toolbar{display:flex;justify-content:center;gap:6px;flex-wrap:wrap;align-items:center}
+.emo-bar{display:flex;justify-content:center;gap:8px;background:#161233;padding:6px;border-radius:20px}
+.emo-btn{background:transparent;font-size:18px;padding:4px 8px}
+.c-box{flex:1;display:flex;flex-direction:column;background:#1b163b;border-radius:14px;padding:12px;min-width:265px;gap:8px}
 .p-info{background:#282154;padding:10px;border-radius:10px;font-size:13px}
 #msgs{flex:1;overflow-y:auto;display:flex;flex-direction:column;gap:6px;font-size:14px}
-.m{padding:8px 12px;border-radius:12px;max-width:80%;word-wrap:break-word}
+.m{padding:8px 12px;border-radius:12px;max-width:82%;word-wrap:break-word}
 .me{background:#ff4b6e;align-self:flex-end}
 .th{background:#342b6e;align-self:flex-start}
 .sys{color:#aaa;font-size:12px;text-align:center}
-@media(max-width:768px){#app{flex-direction:column}#lv{width:105px;height:80px}}
+.fly-emo{position:absolute;bottom:60px;left:50%;font-size:42px;animation:floatUp 2s ease-out forwards;pointer-events:none;z-index:20}
+@keyframes floatUp{0%{transform:translate(-50%,0) scale(0.8);opacity:1}100%{transform:translate(-50%,-220px) scale(1.6);opacity:0}}
+@media(max-width:768px){#app{flex-direction:column}#lv{width:100px;height:75px}}
 </style>
 </head>
 <body>
@@ -42,29 +44,47 @@ button:disabled{opacity:0.5;cursor:not-allowed}
   <h1>❤️ VibeConnect Global</h1>
   <div class="stats">
     <div class="badge">👥 Online: <span id="cnt">0</span></div>
-    <div class="badge" style="color:#06d6a0">📊 Total Visits: <span id="v-cnt">...</span></div>
+    <div class="badge" style="color:#06d6a0">📊 Visits: <span id="v-cnt">...</span></div>
   </div>
 </header>
 
 <div id="login">
   <div class="card">
     <h2 style="color:#ff4b6e;text-align:center">तुमचे प्रोफाईल बनवा</h2>
-    <p style="font-size:12px;color:#bbb;text-align:center">१००% मोफत रँडम व्हिडिओ कॉल आणि लाईव्ह चॅट</p>
     <input id="uname" placeholder="तुमचे नाव (उदा. Pratik)" maxlength="25">
     <input id="ucity" placeholder="शहर (उदा. Pune)" maxlength="25">
-    <label style="font-size:13px;color:#ccc"><input type="checkbox" id="adult" checked> मी १८+ (18+) आहे आणि नियमांचे पालन करेन.</label>
+    <div style="display:flex;gap:8px">
+      <select id="ugender" style="flex:1">
+        <option value="Male">मी: Male (पुरुष)</option>
+        <option value="Female">मी: Female (महिला)</option>
+      </select>
+      <select id="upref" style="flex:1">
+        <option value="All">कोणाशी: Everyone</option>
+        <option value="Female">फक्त: Female</option>
+        <option value="Male">फक्त: Male</option>
+      </select>
+    </div>
+    <label style="font-size:12px;color:#ccc"><input type="checkbox" id="adult" checked> मी १८+ (18+) आहे आणि नियमांचे पालन करेन.</label>
     <button onclick="startApp()">🚀 प्रोफाईल सेव्ह करा आणि सुरू करा</button>
   </div>
 </div>
 
 <div id="app">
   <div class="v-box">
-    <div class="screens">
+    <div class="screens" id="v-stage">
       <div id="wait-txt" style="text-align:center;color:#ccc;padding:15px">खालील <b>Find Match</b> बटण दाबा!</div>
       <video id="rv" autoplay playsinline></video>
       <video id="lv" autoplay muted playsinline></video>
     </div>
-    <div class="btns">
+    <div class="emo-bar" id="emo-bar" style="display:none">
+      <button class="emo-btn" onclick="sendEmo('❤️')">❤️</button>
+      <button class="emo-btn" onclick="sendEmo('🔥')">🔥</button>
+      <button class="emo-btn" onclick="sendEmo('😂')">😂</button>
+      <button class="emo-btn" onclick="sendEmo('👏')">👏</button>
+      <button onclick="cycleFilter()" style="background:#2b235a;font-size:12px;padding:6px 12px">✨ Filter: <span id="f-tag">Normal</span></button>
+      <button onclick="playGame()" style="background:#ffb703;color:#000;font-size:12px;padding:6px 12px">🎲 Truth/Dare</button>
+    </div>
+    <div class="toolbar">
       <button id="b-find" onclick="findMatch()">🔍 Find Match</button>
       <button id="b-next" onclick="findMatch()" style="display:none;background:#00bbf9;color:#000">⏭️ Next</button>
       <button id="b-stop" onclick="stopCall()" style="display:none;background:#555">⏹️ Stop</button>
@@ -76,7 +96,7 @@ button:disabled{opacity:0.5;cursor:not-allowed}
     <div class="p-info">
       <b id="p-name" style="color:#ff758f">✨ Match Profile</b>
       <div id="p-city">शहर: प्रतीक्षा करत आहे...</div>
-      <div id="f-list" style="margin-top:6px;color:#06d6a0;font-size:12px">Friends: कोणीही नाही</div>
+      <div id="f-list" style="margin-top:5px;color:#06d6a0;font-size:12px">Friends: कोणीही नाही</div>
     </div>
     <div id="msgs"><div class="sys">स्वागत आहे! नवीन मॅच शोधण्यासाठी Find Match दाबा.</div></div>
     <div style="display:flex;gap:6px">
@@ -87,16 +107,36 @@ button:disabled{opacity:0.5;cursor:not-allowed}
 </div>
 
 <script>
-var socket = null, localStream = null, pc = null, currentPartner = null, myProfile = null;
+var socket = null, localStream = null, pc = null, currentPartner = null, myProfile = null, fIdx = 0;
 const friends = JSON.parse(localStorage.getItem('vc_friends') || '[]');
-const rtcCfg = { iceServers: [{ urls: ['st' + 'un:st' + 'un.l.goo' + 'gle.com:19302'] }] };
+const filters = [
+  { name: 'Normal', css: 'none' },
+  { name: 'Warm Glow', css: 'brightness(1.12) contrast(1.08) sepia(0.18)' },
+  { name: 'Cool', css: 'brightness(1.08) saturate(1.25) hue-rotate(10deg)' },
+  { name: 'B&W', css: 'grayscale(1) contrast(1.15)' }
+];
+const prompts = [
+  "🎲 Truth: तुमचे सर्वात आवडते प्रवासाचे ठिकाण कोणते?",
+  "🎲 Dare: कॅमेऱ्यासमोर तुमचे सर्वात छान स्माईल दाखवा!",
+  "🎲 Truth: तुम्हाला कोणता चित्रपट किंवा गाणे सर्वात जास्त आवडते?",
+  "🎲 Icebreaker: जर तुम्हाला १ कोटी रुपये मिळाले तर सर्वात आधी काय कराल?",
+  "🎲 Truth: तुमच्या शहरातील सर्वात प्रसिद्ध खाण्याचा पदार्थ कोणता?"
+];
+
+const rtcCfg = {
+  iceServers: [
+    { urls: ['st' + 'un:st' + 'un.l.goo' + 'gle.com:19302'] },
+    { urls: ['st' + 'un:st' + 'un1.l.goo' + 'gle.com:19302'] },
+    { urls: ['st' + 'un:st' + 'un.relay.metered.ca:80'] }
+  ]
+};
 
 function updateFriendsUI() {
   document.getElementById('f-list').innerText = friends.length ? '⭐ Friends: ' + friends.join(', ') : 'Friends: कोणीही नाही';
 }
 updateFriendsUI();
 
-fetch('https://counterapi.dev')
+fetch('https://api' + '.counterapi.dev/v1/vibeconnect-kbfo/visits/up')
   .then(r => r.json())
   .then(d => { document.getElementById('v-cnt').innerText = d.count || 1; })
   .catch(() => { document.getElementById('v-cnt').innerText = 'Live'; });
@@ -106,11 +146,17 @@ function addSys(t) {
   b.innerHTML += '<div class="sys">' + t + '</div>';
   b.scrollTop = b.scrollHeight;
 }
-
 function addChat(t, c) {
   const b = document.getElementById('msgs');
   b.innerHTML += '<div class="m ' + c + '">' + t + '</div>';
   b.scrollTop = b.scrollHeight;
+}
+function spawnEmoji(e) {
+  const el = document.createElement('div');
+  el.className = 'fly-emo';
+  el.innerText = e;
+  document.getElementById('v-stage').appendChild(el);
+  setTimeout(() => el.remove(), 2000);
 }
 
 const sLib = document.createElement('script');
@@ -122,15 +168,17 @@ sLib.onload = function() {
     if (myProfile) socket.emit('register-profile', myProfile);
   });
   socket.on('online-count', c => document.getElementById('cnt').innerText = c);
-  socket.on('waiting', () => addSys('⏳ कोणीतरी ऑनलाइन येण्याची वाट पाहत आहोत...'));
+  socket.on('waiting', () => addSys('⏳ तुमच्या पसंतीचा मॅच शोधत आहोत...'));
+  socket.on('receive-reaction', e => spawnEmoji(e));
   socket.on('match-found', async ({ initiator, partner }) => {
     currentPartner = partner;
-    document.getElementById('p-name').innerText = '❤️ ' + partner.name;
+    document.getElementById('p-name').innerText = '❤️ ' + partner.name + ' (' + (partner.gender || '') + ')';
     document.getElementById('p-city').innerText = '📍 शहर: ' + partner.city;
     document.getElementById('minp').disabled = false;
     document.getElementById('bsend').disabled = false;
     document.getElementById('b-add').style.display = 'inline-block';
     document.getElementById('b-rep').style.display = 'inline-block';
+    document.getElementById('emo-bar').style.display = 'flex';
     addSys('✅ ' + partner.name + ' (' + partner.city + ') जोडले गेले आहेत!');
     makePC();
     if (initiator) {
@@ -141,125 +189,3 @@ sLib.onload = function() {
   });
   socket.on('offer', async offer => {
     if (!pc) makePC();
-    await pc.setRemoteDescription(new RTCSessionDescription(offer));
-    const ans = await pc.createAnswer();
-    await pc.setLocalDescription(ans);
-    socket.emit('answer', ans);
-  });
-  socket.on('answer', async ans => { if (pc) await pc.setRemoteDescription(new RTCSessionDescription(ans)); });
-  socket.on('ice-candidate', async c => { if (pc) try { await pc.addIceCandidate(new RTCIceCandidate(c)); } catch(e){} });
-  socket.on('chat-message', m => addChat(m, 'th'));
-  socket.on('partner-disconnected', () => {
-    addSys('❌ समोरची व्यक्ती निघून गेली.');
-    resetUI(true);
-    document.getElementById('wait-txt').innerHTML = "समोरची व्यक्ती निघून गेली. पुन्हा Find Match दाबा.";
-  });
-};
-document.head.appendChild(sLib);
-
-async function startApp() {
-  const name = document.getElementById('uname').value.trim();
-  const city = document.getElementById('ucity').value.trim();
-  if (!name || !city) return alert("कृपया नाव आणि शहर टाका!");
-  if (!document.getElementById('adult').checked) return alert("फक्त 18+ साठी.");
-
-  myProfile = { name: name, city: city, bio: '' };
-  document.getElementById('login').style.display = 'none';
-  document.getElementById('app').style.display = 'flex';
-
-  try {
-    localStream = await navigator.mediaDevices.getUserMedia({ video: true, audio: true });
-  } catch (e1) {
-    try {
-      localStream = await navigator.mediaDevices.getUserMedia({ video: true, audio: false });
-    } catch (e2) {
-      addSys("⚠️ कॅमेरा एरर: " + e2.message);
-    }
-  }
-
-  if (localStream) {
-    const lv = document.getElementById('lv');
-    lv.srcObject = localStream;
-    lv.play().catch(() => {});
-    addSys("📷 कॅमेरा सुरू झाला आहे!");
-  }
-  if (socket && socket.connected) socket.emit('register-profile', myProfile);
-}
-
-function resetUI(showFind) {
-  if (pc) { pc.close(); pc = null; }
-  document.getElementById('rv').srcObject = null;
-  document.getElementById('rv').style.display = 'none';
-  document.getElementById('wait-txt').style.display = 'block';
-  document.getElementById('minp').disabled = true;
-  document.getElementById('bsend').disabled = true;
-  document.getElementById('b-add').style.display = 'none';
-  document.getElementById('b-rep').style.display = 'none';
-  if (showFind) {
-    document.getElementById('b-find').style.display = 'inline-block';
-    document.getElementById('b-next').style.display = 'none';
-    document.getElementById('b-stop').style.display = 'none';
-  }
-}
-
-function findMatch() {
-  if (!socket || !socket.connected) return alert("सर्व्हरशी कनेक्ट होत आहे, २ सेकंद थांबा!");
-  resetUI(false);
-  document.getElementById('b-find').style.display = 'none';
-  document.getElementById('b-next').style.display = 'inline-block';
-  document.getElementById('b-stop').style.display = 'inline-block';
-  document.getElementById('wait-txt').innerHTML = "🔍 नवीन व्यक्ती शोधत आहोत...";
-  socket.emit('find-match');
-}
-
-function stopCall() {
-  if (socket) socket.emit('stop-match');
-  resetUI(true);
-  document.getElementById('wait-txt').innerHTML = "कॉल थांबवला आहे.";
-}
-
-function reportUser() {
-  if (!currentPartner) return;
-  if (confirm(currentPartner.name + " यांना ब्लॉक आणि रिपोर्ट करायचे का?")) {
-    if (socket) socket.emit('stop-match');
-    resetUI(true);
-    document.getElementById('wait-txt').innerHTML = "🚩 युजरला ब्लॉक केले आहे. नवीन व्यक्तीसाठी Find Match दाबा.";
-    addSys("🚩 युजरची तक्रार नोंदवली गेली आणि कॉल बंद केला.");
-  }
-}
-
-function makePC() {
-  pc = new RTCPeerConnection(rtcCfg);
-  if (localStream) localStream.getTracks().forEach(t => pc.addTrack(t, localStream));
-  pc.ontrack = e => {
-    const rv = document.getElementById('rv');
-    rv.srcObject = e.streams[0];
-    rv.style.display = 'block';
-    rv.play().catch(() => {});
-    document.getElementById('wait-txt').style.display = 'none';
-  };
-  pc.onicecandidate = e => { if (e.candidate && socket) socket.emit('ice-candidate', e.candidate); };
-}
-
-function sendMsg() {
-  const i = document.getElementById('minp');
-  if (!i.value.trim() || !socket) return;
-  socket.emit('chat-message', i.value.trim());
-  addChat(i.value.trim(), 'me');
-  i.value = '';
-}
-
-function addFriend() {
-  if (!currentPartner) return;
-  const label = currentPartner.name + ' (' + currentPartner.city + ')';
-  if (!friends.includes(label)) {
-    friends.push(label);
-    localStorage.setItem('vc_friends', JSON.stringify(friends));
-    updateFriendsUI();
-    if (socket) socket.emit('chat-message', '🤝 मी तुम्हाला Friend लिस्टमध्ये जोडले आहे!');
-    addSys('⭐ ' + label + ' तुमचे Friend झाले!');
-  }
-}
-</script>
-</body>
-</html>
