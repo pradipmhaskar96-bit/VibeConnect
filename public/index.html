@@ -1,218 +1,95 @@
-<!DOCTYPE html>
-<html lang="mr">
-<head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>VibeConnect Global</title>
-<script src="/socket.io/socket.io.js"></script>
-<style>
-*{box-sizing:border-box;margin:0;padding:0;font-family:sans-serif}
-body{background:#120e29;color:#fff;height:100vh;display:flex;flex-direction:column;overflow:hidden}
-header{padding:12px 20px;background:#0a0818;display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid #333}
-h1{color:#ff4b6e;font-size:20px}
-.badge{background:#241e4d;padding:6px 14px;border-radius:20px;font-size:13px}
-#login{flex:1;display:flex;align-items:center;justify-content:center;padding:20px}
-.card{background:#1b163b;padding:25px;border-radius:16px;width:100%;max-width:380px;display:flex;flex-direction:column;gap:12px;border:1px solid #ff4b6e}
-input{padding:12px;border-radius:10px;border:1px solid #444;background:#0f0c24;color:#fff;font-size:14px}
-button{padding:12px 20px;border:none;border-radius:25px;background:#ff4b6e;color:#fff;font-weight:bold;cursor:pointer;font-size:14px}
-button:disabled{opacity:0.5;cursor:not-allowed}
-#app{display:none;flex:1;padding:12px;gap:12px;overflow:hidden}
-.v-box{flex:2;display:flex;flex-direction:column;gap:10px;background:#0a0818;border-radius:14px;padding:10px}
-.screens{flex:1;position:relative;background:#000;border-radius:10px;overflow:hidden;display:flex;align-items:center;justify-content:center}
-#rv{width:100%;height:100%;object-fit:cover;display:none}
-#lv{width:140px;height:105px;object-fit:cover;position:absolute;bottom:10px;right:10px;border:2px solid #ff4b6e;border-radius:8px;transform:scaleX(-1);background:#222;z-index:10}
-.btns{display:flex;justify-content:center;gap:10px;flex-wrap:wrap}
-.c-box{flex:1;display:flex;flex-direction:column;background:#1b163b;border-radius:14px;padding:12px;min-width:260px;gap:10px}
-.p-info{background:#282154;padding:10px;border-radius:10px;font-size:13px}
-#msgs{flex:1;overflow-y:auto;display:flex;flex-direction:column;gap:6px;font-size:14px}
-.m{padding:8px 12px;border-radius:12px;max-width:80%;word-wrap:break-word}
-.me{background:#ff4b6e;align-self:flex-end}
-.th{background:#342b6e;align-self:flex-start}
-.sys{color:#aaa;font-size:12px;text-align:center}
-@media(max-width:768px){#app{flex-direction:column}#lv{width:100px;height:80px}}
-</style>
-</head>
-<body>
-<header>
-  <h1>❤️ VibeConnect Global</h1>
-  <div class="badge">👥 Online: <span id="cnt">1</span></div>
-</header>
+import eventlet
+eventlet.monkey_patch()
 
-<div id="login">
-  <div class="card">
-    <h2 style="color:#ff4b6e;text-align:center">तुमचे प्रोफाईल बनवा</h2>
-    <input id="uname" placeholder="तुमचे नाव (उदा. Pratik)" maxlength="25">
-    <input id="ucity" placeholder="शहर (उदा. Pune)" maxlength="25">
-    <label style="font-size:13px;color:#ccc"><input type="checkbox" id="adult" checked> मी १८+ (18+) आहे.</label>
-    <button onclick="startApp()">🚀 प्रोफाईल सेव्ह करा आणि सुरू करा</button>
-  </div>
-</div>
+import os
+from flask import Flask, send_from_directory, request
+from flask_socketio import SocketIO, emit
 
-<div id="app">
-  <div class="v-box">
-    <div class="screens">
-      <div id="wait-txt" style="text-align:center;color:#ccc;padding:15px">खालील <b>Find Match</b> बटण दाबा!</div>
-      <video id="rv" autoplay playsinline></video>
-      <video id="lv" autoplay muted playsinline></video>
-    </div>
-    <div class="btns">
-      <button id="b-find" onclick="findMatch()">🔍 Find Match</button>
-      <button id="b-next" onclick="findMatch()" style="display:none;background:#00bbf9;color:#000">⏭️ Next</button>
-      <button id="b-stop" onclick="stopCall()" style="display:none;background:#555">⏹️ Stop</button>
-      <button id="b-add" onclick="addFriend()" style="display:none;background:#06d6a0;color:#000">➕ Add Friend</button>
-    </div>
-  </div>
-  <div class="c-box">
-    <div class="p-info">
-      <b id="p-name" style="color:#ff758f">✨ Match Profile</b>
-      <div id="p-city">शहर: प्रतीक्षा करत आहे...</div>
-      <div id="f-list" style="margin-top:6px;color:#06d6a0;font-size:12px">Friends: कोणीही नाही</div>
-    </div>
-    <div id="msgs"><div class="sys">स्वागत आहे! नवीन मॅच शोधण्यासाठी Find Match दाबा.</div></div>
-    <div style="display:flex;gap:6px">
-      <input id="minp" style="flex:1" placeholder="मेसेज लिहा..." onkeypress="if(event.key==='Enter')sendMsg()" disabled>
-      <button id="bsend" onclick="sendMsg()" disabled>पाठवा</button>
-    </div>
-  </div>
-</div>
+app = Flask(__name__, static_folder="public")
+socketio = SocketIO(app, cors_allowed_origins="*", async_mode="eventlet")
 
-<script>
-const socket = io();
-let localStream = null, pc = null, currentPartner = null;
-const friends = JSON.parse(localStorage.getItem('vc_friends') || '[]');
-updateFriendsUI();
+waiting_user = None
+pairs = {}
+profiles = {}
 
-const rtcCfg = { iceServers: [{ urls: ['st' + 'un:st' + 'un.l.goo' + 'gle.com:19302'] }] };
+@app.route("/")
+def index():
+    return send_from_directory("public", "index.html")
 
-async function startApp() {
-  const name = document.getElementById('uname').value.trim();
-  const city = document.getElementById('ucity').value.trim();
-  if (!name || !city) return alert("कृपया नाव आणि शहर टाका!");
-  if (!document.getElementById('adult').checked) return alert("फक्त 18+ साठी.");
+def cleanup_user(sid):
+    global waiting_user
+    if waiting_user == sid:
+        waiting_user = None
+    partner = pairs.pop(sid, None)
+    if partner:
+        pairs.pop(partner, None)
+        emit("partner-disconnected", to=partner)
 
-  document.getElementById('login').style.display = 'none';
-  document.getElementById('app').style.display = 'flex';
+@socketio.on("connect")
+def on_connect():
+    emit("online-count", len(socketio.server.eio.sockets), broadcast=True)
 
-  try {
-    localStream = await navigator.mediaDevices.getUserMedia({ video: true, audio: true });
-    document.getElementById('lv').srcObject = localStream;
-  } catch (e) {
-    addSys("⚠️ कॅमेरा सुरू झाला नाही, पण तुम्ही चॅट करू शकता.");
-  }
-  socket.emit('register-profile', { name, city, bio: '' });
-}
+@socketio.on("register-profile")
+def on_register(data):
+    profiles[request.sid] = {
+        "name": str(data.get("name", "Guest"))[:25],
+        "city": str(data.get("city", "Global"))[:25],
+        "bio": str(data.get("bio", ""))[:80]
+    }
 
-function addSys(t) {
-  const b = document.getElementById('msgs');
-  b.innerHTML += `<div class="sys">${t}</div>`;
-  b.scrollTop = b.scrollHeight;
-}
-function addChat(t, c) {
-  const b = document.getElementById('msgs');
-  b.innerHTML += `<div class="m ${c}">${t}</div>`;
-  b.scrollTop = b.scrollHeight;
-}
+@socketio.on("find-match")
+def on_find():
+    global waiting_user
+    sid = request.sid
+    cleanup_user(sid)
+    if waiting_user and waiting_user != sid:
+        partner = waiting_user
+        waiting_user = None
+        pairs[sid] = partner
+        pairs[partner] = sid
+        p1 = profiles.get(sid, {"name": "User", "city": "Global", "bio": ""})
+        p2 = profiles.get(partner, {"name": "User", "city": "Global", "bio": ""})
+        emit("match-found", {"initiator": True, "partner": p2}, to=sid)
+        emit("match-found", {"initiator": False, "partner": p1}, to=partner)
+    else:
+        waiting_user = sid
+        emit("waiting", to=sid)
 
-function resetUI(showFind) {
-  if (pc) { pc.close(); pc = null; }
-  document.getElementById('rv').srcObject = null;
-  document.getElementById('rv').style.display = 'none';
-  document.getElementById('wait-txt').style.display = 'block';
-  document.getElementById('minp').disabled = true;
-  document.getElementById('bsend').disabled = true;
-  document.getElementById('b-add').style.display = 'none';
-  if (showFind) {
-    document.getElementById('b-find').style.display = 'inline-block';
-    document.getElementById('b-next').style.display = 'none';
-    document.getElementById('b-stop').style.display = 'none';
-  }
-}
+@socketio.on("offer")
+def on_offer(offer):
+    partner = pairs.get(request.sid)
+    if partner:
+        emit("offer", offer, to=partner)
 
-function findMatch() {
-  resetUI(false);
-  document.getElementById('b-find').style.display = 'none';
-  document.getElementById('b-next').style.display = 'inline-block';
-  document.getElementById('b-stop').style.display = 'inline-block';
-  document.getElementById('wait-txt').innerHTML = "🔍 नवीन व्यक्ती शोधत आहोत...";
-  socket.emit('find-match');
-}
+@socketio.on("answer")
+def on_answer(answer):
+    partner = pairs.get(request.sid)
+    if partner:
+        emit("answer", answer, to=partner)
 
-function stopCall() {
-  socket.emit('stop-match');
-  resetUI(true);
-  document.getElementById('wait-txt').innerHTML = "कॉल थांबवला आहे.";
-}
+@socketio.on("ice-candidate")
+def on_ice(cand):
+    partner = pairs.get(request.sid)
+    if partner:
+        emit("ice-candidate", cand, to=partner)
 
-function makePC() {
-  pc = new RTCPeerConnection(rtcCfg);
-  if (localStream) localStream.getTracks().forEach(t => pc.addTrack(t, localStream));
-  pc.ontrack = e => {
-    const rv = document.getElementById('rv');
-    rv.srcObject = e.streams[0];
-    rv.style.display = 'block';
-    document.getElementById('wait-txt').style.display = 'none';
-  };
-  pc.onicecandidate = e => { if (e.candidate) socket.emit('ice-candidate', e.candidate); };
-}
+@socketio.on("chat-message")
+def on_chat(msg):
+    partner = pairs.get(request.sid)
+    if partner:
+        emit("chat-message", str(msg)[:500], to=partner)
 
-socket.on('online-count', c => document.getElementById('cnt').innerText = c);
-socket.on('waiting', () => addSys('⏳ कोणीतरी ऑनलाइन येण्याची वाट पाहत आहोत...'));
+@socketio.on("stop-match")
+def on_stop():
+    cleanup_user(request.sid)
 
-socket.on('match-found', async ({ initiator, partner }) => {
-  currentPartner = partner;
-  document.getElementById('p-name').innerText = `❤️ ${partner.name}`;
-  document.getElementById('p-city').innerText = `📍 शहर: ${partner.city}`;
-  document.getElementById('minp').disabled = false;
-  document.getElementById('bsend').disabled = false;
-  document.getElementById('b-add').style.display = 'inline-block';
-  addSys(`✅ ${partner.name} (${partner.city}) जोडले गेले आहेत!`);
-  makePC();
-  if (initiator) {
-    const offer = await pc.createOffer();
-    await pc.setLocalDescription(offer);
-    socket.emit('offer', offer);
-  }
-});
+@socketio.on("disconnect")
+def on_disconnect():
+    sid = request.sid
+    cleanup_user(sid)
+    profiles.pop(sid, None)
+    emit("online-count", max(0, len(socketio.server.eio.sockets) - 1), broadcast=True)
 
-socket.on('offer', async offer => {
-  if (!pc) makePC();
-  await pc.setRemoteDescription(new RTCSessionDescription(offer));
-  const ans = await pc.createAnswer();
-  await pc.setLocalDescription(ans);
-  socket.emit('answer', ans);
-});
-socket.on('answer', async ans => { if (pc) await pc.setRemoteDescription(new RTCSessionDescription(ans)); });
-socket.on('ice-candidate', async c => { if (pc) try { await pc.addIceCandidate(new RTCIceCandidate(c)); } catch(e){} });
-socket.on('chat-message', m => addChat(m, 'th'));
-socket.on('partner-disconnected', () => {
-  addSys('❌ समोरची व्यक्ती निघून गेली.');
-  resetUI(true);
-  document.getElementById('wait-txt').innerHTML = "समोरची व्यक्ती निघून गेली. पुन्हा Find Match दाबा.";
-});
-
-function sendMsg() {
-  const i = document.getElementById('minp');
-  if (!i.value.trim()) return;
-  socket.emit('chat-message', i.value.trim());
-  addChat(i.value.trim(), 'me');
-  i.value = '';
-}
-
-function addFriend() {
-  if (!currentPartner) return;
-  const label = `${currentPartner.name} (${currentPartner.city})`;
-  if (!friends.includes(label)) {
-    friends.push(label);
-    localStorage.setItem('vc_friends', JSON.stringify(friends));
-    updateFriendsUI();
-    socket.emit('chat-message', '🤝 मी तुम्हाला Friend लिस्टमध्ये जोडले आहे!');
-    addSys(`⭐ ${label} तुमचे Friend झाले!`);
-  }
-}
-
-function updateFriendsUI() {
-  document.getElementById('f-list').innerText = friends.length ? '⭐ Friends: ' + friends.join(', ') : 'Friends: कोणीही नाही';
-}
-</script>
-</body>
-</html>
+if __name__ == "__main__":
+    port = int(os.environ.get("PORT", 3000))
+    socketio.run(app, host="0.0.0.0", port=port)
