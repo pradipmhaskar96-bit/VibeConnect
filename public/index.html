@@ -121,27 +121,14 @@ const prompts = [
   "🎲 Truth: तुमचे सर्वात आवडते प्रवासाचे ठिकाण कोणते?",
   "🎲 Dare: कॅमेऱ्यासमोर तुमचे सर्वात छान स्माईल दाखवा!",
   "🎲 Truth: तुम्हाला कोणता चित्रपट किंवा गाणे सर्वात जास्त आवडते?",
-  "🎲 Icebreaker: जर तुम्हाला १ कोटी रुपये मिळाले तर सर्वात आधी काय कराल?",
-  "🎲 Truth: तुमच्या शहरातील सर्वात प्रसिद्ध खाण्याचा पदार्थ कोणता?"
+  "🎲 Icebreaker: जर तुम्हाला १ कोटी रुपये मिळाले तर सर्वात आधी काय कराल?"
 ];
-
-const rtcCfg = {
-  iceServers: [
-    { urls: ['st' + 'un:st' + 'un.l.goo' + 'gle.com:19302'] },
-    { urls: ['st' + 'un:st' + 'un1.l.goo' + 'gle.com:19302'] },
-    { urls: ['st' + 'un:st' + 'un.relay.metered.ca:80'] }
-  ]
-};
+const rtcCfg = { iceServers: [{ urls: ['st' + 'un:st' + 'un.l.goo' + 'gle.com:19302'] }] };
 
 function updateFriendsUI() {
   document.getElementById('f-list').innerText = friends.length ? '⭐ Friends: ' + friends.join(', ') : 'Friends: कोणीही नाही';
 }
 updateFriendsUI();
-
-fetch('https://api' + '.counterapi.dev/v1/vibeconnect-kbfo/visits/up')
-  .then(r => r.json())
-  .then(d => { document.getElementById('v-cnt').innerText = d.count || 1; })
-  .catch(() => { document.getElementById('v-cnt').innerText = 'Live'; });
 
 function addSys(t) {
   const b = document.getElementById('msgs');
@@ -191,3 +178,145 @@ sLib.onload = function() {
   });
   socket.on('offer', async offer => {
     if (!pc) makePC();
+    await pc.setRemoteDescription(new RTCSessionDescription(offer));
+    const ans = await pc.createAnswer();
+    await pc.setLocalDescription(ans);
+    socket.emit('answer', ans);
+  });
+  socket.on('answer', async ans => { if (pc) await pc.setRemoteDescription(new RTCSessionDescription(ans)); });
+  socket.on('ice-candidate', async c => { if (pc) try { await pc.addIceCandidate(new RTCIceCandidate(c)); } catch(e){} });
+  socket.on('chat-message', m => addChat(m, 'th'));
+  socket.on('partner-disconnected', () => {
+    addSys('❌ समोरची व्यक्ती निघून गेली.');
+    resetUI(true);
+    document.getElementById('wait-txt').innerHTML = "समोरची व्यक्ती निघून गेली. पुन्हा Find Match दाबा.";
+  });
+};
+document.head.appendChild(sLib);
+
+async function startApp() {
+  const name = document.getElementById('uname').value.trim();
+  const city = document.getElementById('ucity').value.trim();
+  const gender = document.getElementById('ugender').value;
+  const pref = document.getElementById('upref').value;
+  if (!name || !city) return alert("कृपया नाव आणि शहर टाका!");
+  if (!document.getElementById('adult').checked) return alert("फक्त 18+ साठी.");
+
+  myProfile = { name: name, city: city, gender: gender, pref: pref };
+  document.getElementById('login').style.display = 'none';
+  document.getElementById('app').style.display = 'flex';
+
+  try {
+    localStream = await navigator.mediaDevices.getUserMedia({ video: true, audio: true });
+  } catch (e1) {
+    try {
+      localStream = await navigator.mediaDevices.getUserMedia({ video: true, audio: false });
+    } catch (e2) {
+      addSys("⚠️ कॅमेरा एरर: " + e2.message);
+    }
+  }
+
+  if (localStream) {
+    const lv = document.getElementById('lv');
+    lv.srcObject = localStream;
+    lv.play().catch(() => {});
+    addSys("📷 कॅमेरा सुरू झाला आहे!");
+  }
+  if (socket && socket.connected) socket.emit('register-profile', myProfile);
+}
+
+function resetUI(showFind) {
+  if (pc) { pc.close(); pc = null; }
+  document.getElementById('rv').srcObject = null;
+  document.getElementById('rv').style.display = 'none';
+  document.getElementById('wait-txt').style.display = 'block';
+  document.getElementById('minp').disabled = true;
+  document.getElementById('bsend').disabled = true;
+  document.getElementById('b-add').style.display = 'none';
+  document.getElementById('b-rep').style.display = 'none';
+  document.getElementById('emo-bar').style.display = 'none';
+  if (showFind) {
+    document.getElementById('b-find').style.display = 'inline-block';
+    document.getElementById('b-next').style.display = 'none';
+    document.getElementById('b-stop').style.display = 'none';
+  }
+}
+
+function findMatch() {
+  if (!socket || !socket.connected) return alert("सर्व्हरशी कनेक्ट होत आहे, २ सेकंद थांबा!");
+  resetUI(false);
+  document.getElementById('b-find').style.display = 'none';
+  document.getElementById('b-next').style.display = 'inline-block';
+  document.getElementById('b-stop').style.display = 'inline-block';
+  document.getElementById('wait-txt').innerHTML = "🔍 नवीन व्यक्ती शोधत आहोत...";
+  socket.emit('find-match');
+}
+
+function stopCall() {
+  if (socket) socket.emit('stop-match');
+  resetUI(true);
+  document.getElementById('wait-txt').innerHTML = "कॉल थांबवला आहे.";
+}
+
+function reportUser() {
+  if (!currentPartner) return;
+  if (confirm(currentPartner.name + " यांना ब्लॉक आणि रिपोर्ट करायचे का?")) {
+    if (socket) socket.emit('stop-match');
+    resetUI(true);
+    document.getElementById('wait-txt').innerHTML = "🚩 युजरला ब्लॉक केले आहे.";
+    addSys("🚩 युजरची तक्रार नोंदवली गेली.");
+  }
+}
+
+function sendEmo(e) {
+  spawnEmoji(e);
+  if (socket) socket.emit('send-reaction', e);
+}
+
+function cycleFilter() {
+  fIdx = (fIdx + 1) % filters.length;
+  document.getElementById('lv').style.filter = filters[fIdx].css;
+  document.getElementById('f-tag').innerText = filters[fIdx].name;
+}
+
+function playGame() {
+  const q = prompts[Math.floor(Math.random() * prompts.length)];
+  addChat(q, 'me');
+  if (socket) socket.emit('chat-message', q);
+}
+
+function makePC() {
+  pc = new RTCPeerConnection(rtcCfg);
+  if (localStream) localStream.getTracks().forEach(t => pc.addTrack(t, localStream));
+  pc.ontrack = e => {
+    const rv = document.getElementById('rv');
+    rv.srcObject = e.streams[0];
+    rv.style.display = 'block';
+    rv.play().catch(() => {});
+    document.getElementById('wait-txt').style.display = 'none';
+  };
+  pc.onicecandidate = e => { if (e.candidate && socket) socket.emit('ice-candidate', e.candidate); };
+}
+
+function sendMsg() {
+  const i = document.getElementById('minp');
+  if (!i.value.trim() || !socket) return;
+  socket.emit('chat-message', i.value.trim());
+  addChat(i.value.trim(), 'me');
+  i.value = '';
+}
+
+function addFriend() {
+  if (!currentPartner) return;
+  const label = currentPartner.name + ' (' + currentPartner.city + ')';
+  if (!friends.includes(label)) {
+    friends.push(label);
+    localStorage.setItem('vc_friends', JSON.stringify(friends));
+    updateFriendsUI();
+    if (socket) socket.emit('chat-message', '🤝 मी तुम्हाला Friend लिस्टमध्ये जोडले आहे!');
+    addSys('⭐ ' + label + ' तुमचे Friend झाले!');
+  }
+}
+</script>
+</body>
+</html>
