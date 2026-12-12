@@ -20,7 +20,7 @@ button:disabled{opacity:0.5;cursor:not-allowed}
 .v-box{flex:2;display:flex;flex-direction:column;gap:10px;background:#0a0818;border-radius:14px;padding:10px}
 .screens{flex:1;position:relative;background:#000;border-radius:10px;overflow:hidden;display:flex;align-items:center;justify-content:center}
 #rv{width:100%;height:100%;object-fit:cover;display:none}
-#lv{width:140px;height:105px;object-fit:cover;position:absolute;bottom:10px;right:10px;border:2px solid #ff4b6e;border-radius:8px;transform:scaleX(-1);background:#222;z-index:10}
+#lv{width:150px;height:110px;object-fit:cover;position:absolute;bottom:10px;right:10px;border:2px solid #ff4b6e;border-radius:8px;transform:scaleX(-1);background:#222;z-index:10}
 .btns{display:flex;justify-content:center;gap:10px;flex-wrap:wrap}
 .c-box{flex:1;display:flex;flex-direction:column;background:#1b163b;border-radius:14px;padding:12px;min-width:260px;gap:10px}
 .p-info{background:#282154;padding:10px;border-radius:10px;font-size:13px}
@@ -29,7 +29,7 @@ button:disabled{opacity:0.5;cursor:not-allowed}
 .me{background:#ff4b6e;align-self:flex-end}
 .th{background:#342b6e;align-self:flex-start}
 .sys{color:#aaa;font-size:12px;text-align:center}
-@media(max-width:768px){#app{flex-direction:column}#lv{width:100px;height:80px}}
+@media(max-width:768px){#app{flex-direction:column}#lv{width:105px;height:80px}}
 </style>
 </head>
 <body>
@@ -95,10 +95,21 @@ async function startApp() {
 
   try {
     localStream = await navigator.mediaDevices.getUserMedia({ video: true, audio: true });
-    document.getElementById('lv').srcObject = localStream;
-  } catch (e) {
-    addSys("⚠️ कॅमेरा सुरू झाला नाही, पण तुम्ही चॅट करू शकता.");
+  } catch (e1) {
+    try {
+      localStream = await navigator.mediaDevices.getUserMedia({ video: true, audio: false });
+    } catch (e2) {
+      addSys("⚠️ कॅमेरा सुरू झाला नाही: " + e2.name);
+    }
   }
+
+  if (localStream) {
+    const lv = document.getElementById('lv');
+    lv.srcObject = localStream;
+    lv.play().catch(()=>{});
+    addSys("📷 तुमचा कॅमेरा सुरू झाला आहे!");
+  }
+
   socket.emit('register-profile', { name, city, bio: '' });
 }
 
@@ -150,6 +161,7 @@ function makePC() {
     const rv = document.getElementById('rv');
     rv.srcObject = e.streams[0];
     rv.style.display = 'block';
+    rv.play().catch(()=>{});
     document.getElementById('wait-txt').style.display = 'none';
   };
   pc.onicecandidate = e => { if (e.candidate) socket.emit('ice-candidate', e.candidate); };
