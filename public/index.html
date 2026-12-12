@@ -197,3 +197,69 @@ function resetUI(showFind) {
   document.getElementById('b-rep').style.display = 'none';
   if (showFind) {
     document.getElementById('b-find').style.display = 'inline-block';
+    document.getElementById('b-next').style.display = 'none';
+    document.getElementById('b-stop').style.display = 'none';
+  }
+}
+
+function findMatch() {
+  if (!socket || !socket.connected) return alert("सर्व्हरशी कनेक्ट होत आहे, २ सेकंद थांबा!");
+  resetUI(false);
+  document.getElementById('b-find').style.display = 'none';
+  document.getElementById('b-next').style.display = 'inline-block';
+  document.getElementById('b-stop').style.display = 'inline-block';
+  document.getElementById('wait-txt').innerHTML = "🔍 नवीन व्यक्ती शोधत आहोत...";
+  socket.emit('find-match');
+}
+
+function stopCall() {
+  if (socket) socket.emit('stop-match');
+  resetUI(true);
+  document.getElementById('wait-txt').innerHTML = "कॉल थांबवला आहे.";
+}
+
+function reportUser() {
+  if (!currentPartner) return;
+  if (confirm(currentPartner.name + " यांना ब्लॉक आणि रिपोर्ट करायचे का?")) {
+    if (socket) socket.emit('stop-match');
+    resetUI(true);
+    document.getElementById('wait-txt').innerHTML = "🚩 युजरला ब्लॉक केले आहे. नवीन व्यक्तीसाठी Find Match दाबा.";
+    addSys("🚩 युजरची तक्रार नोंदवली गेली आणि कॉल बंद केला.");
+  }
+}
+
+function makePC() {
+  pc = new RTCPeerConnection(rtcCfg);
+  if (localStream) localStream.getTracks().forEach(t => pc.addTrack(t, localStream));
+  pc.ontrack = e => {
+    const rv = document.getElementById('rv');
+    rv.srcObject = e.streams[0];
+    rv.style.display = 'block';
+    rv.play().catch(() => {});
+    document.getElementById('wait-txt').style.display = 'none';
+  };
+  pc.onicecandidate = e => { if (e.candidate && socket) socket.emit('ice-candidate', e.candidate); };
+}
+
+function sendMsg() {
+  const i = document.getElementById('minp');
+  if (!i.value.trim() || !socket) return;
+  socket.emit('chat-message', i.value.trim());
+  addChat(i.value.trim(), 'me');
+  i.value = '';
+}
+
+function addFriend() {
+  if (!currentPartner) return;
+  const label = currentPartner.name + ' (' + currentPartner.city + ')';
+  if (!friends.includes(label)) {
+    friends.push(label);
+    localStorage.setItem('vc_friends', JSON.stringify(friends));
+    updateFriendsUI();
+    if (socket) socket.emit('chat-message', '🤝 मी तुम्हाला Friend लिस्टमध्ये जोडले आहे!');
+    addSys('⭐ ' + label + ' तुमचे Friend झाले!');
+  }
+}
+</script>
+</body>
+</html>
