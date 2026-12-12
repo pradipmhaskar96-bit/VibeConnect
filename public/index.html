@@ -4,7 +4,6 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>VibeConnect Global</title>
-<script src="/socket.io/socket.io.js"></script>
 <style>
 *{box-sizing:border-box;margin:0;padding:0;font-family:sans-serif}
 body{background:#120e29;color:#fff;height:100vh;display:flex;flex-direction:column;overflow:hidden}
@@ -35,7 +34,7 @@ button:disabled{opacity:0.5;cursor:not-allowed}
 <body>
 <header>
   <h1>❤️ VibeConnect Global</h1>
-  <div class="badge">👥 Online: <span id="cnt">1</span></div>
+  <div class="badge">👥 Online: <span id="cnt">0</span></div>
 </header>
 
 <div id="login">
@@ -77,14 +76,69 @@ button:disabled{opacity:0.5;cursor:not-allowed}
 </div>
 
 <script>
-const socket = io();
-var localStream = null;
-var pc = null;
-var currentPartner = null;
+var socket = null, localStream = null, pc = null, currentPartner = null, myProfile = null;
 const friends = JSON.parse(localStorage.getItem('vc_friends') || '[]');
+const rtcCfg = { iceServers: [{ urls: ['st' + 'un:st' + 'un.l.goo' + 'gle.com:19302'] }] };
+
+function updateFriendsUI() {
+  document.getElementById('f-list').innerText = friends.length ? '⭐ Friends: ' + friends.join(', ') : 'Friends: कोणीही नाही';
+}
 updateFriendsUI();
 
-const rtcCfg = { iceServers: [{ urls: ['st' + 'un:st' + 'un.l.goo' + 'gle.com:19302'] }] };
+function addSys(t) {
+  const b = document.getElementById('msgs');
+  b.innerHTML += '<div class="sys">' + t + '</div>';
+  b.scrollTop = b.scrollHeight;
+}
+
+function addChat(t, c) {
+  const b = document.getElementById('msgs');
+  b.innerHTML += '<div class="m ' + c + '">' + t + '</div>';
+  b.scrollTop = b.scrollHeight;
+}
+
+const sLib = document.createElement('script');
+sLib.src = 'https://cdn' + '.socket.io/4.7.5/socket.io.min.js';
+sLib.onload = function() {
+  socket = io({ transports: ['websocket', 'polling'] });
+  socket.on('connect', () => {
+    addSys("🟢 सर्व्हरशी कनेक्ट झाले आहे!");
+    if (myProfile) socket.emit('register-profile', myProfile);
+  });
+  socket.on('online-count', c => document.getElementById('cnt').innerText = c);
+  socket.on('waiting', () => addSys('⏳ कोणीतरी ऑनलाइन येण्याची वाट पाहत आहोत...'));
+  socket.on('match-found', async ({ initiator, partner }) => {
+    currentPartner = partner;
+    document.getElementById('p-name').innerText = '❤️ ' + partner.name;
+    document.getElementById('p-city').innerText = '📍 शहर: ' + partner.city;
+    document.getElementById('minp').disabled = false;
+    document.getElementById('bsend').disabled = false;
+    document.getElementById('b-add').style.display = 'inline-block';
+    addSys('✅ ' + partner.name + ' (' + partner.city + ') जोडले गेले आहेत!');
+    makePC();
+    if (initiator) {
+      const offer = await pc.createOffer();
+      await pc.setLocalDescription(offer);
+      socket.emit('offer', offer);
+    }
+  });
+  socket.on('offer', async offer => {
+    if (!pc) makePC();
+    await pc.setRemoteDescription(new RTCSessionDescription(offer));
+    const ans = await pc.createAnswer();
+    await pc.setLocalDescription(ans);
+    socket.emit('answer', ans);
+  });
+  socket.on('answer', async ans => { if (pc) await pc.setRemoteDescription(new RTCSessionDescription(ans)); });
+  socket.on('ice-candidate', async c => { if (pc) try { await pc.addIceCandidate(new RTCIceCandidate(c)); } catch(e){} });
+  socket.on('chat-message', m => addChat(m, 'th'));
+  socket.on('partner-disconnected', () => {
+    addSys('❌ समोरची व्यक्ती निघून गेली.');
+    resetUI(true);
+    document.getElementById('wait-txt').innerHTML = "समोरची व्यक्ती निघून गेली. पुन्हा Find Match दाबा.";
+  });
+};
+document.head.appendChild(sLib);
 
 async function startApp() {
   const name = document.getElementById('uname').value.trim();
@@ -92,6 +146,7 @@ async function startApp() {
   if (!name || !city) return alert("कृपया नाव आणि शहर टाका!");
   if (!document.getElementById('adult').checked) return alert("फक्त 18+ साठी.");
 
+  myProfile = { name: name, city: city, bio: '' };
   document.getElementById('login').style.display = 'none';
   document.getElementById('app').style.display = 'flex';
 
@@ -108,23 +163,10 @@ async function startApp() {
   if (localStream) {
     const lv = document.getElementById('lv');
     lv.srcObject = localStream;
-    lv.play().catch(e => console.log(e));
+    lv.play().catch(() => {});
     addSys("📷 कॅमेरा सुरू झाला आहे!");
   }
-
-  socket.emit('register-profile', { name: name, city: city, bio: '' });
-}
-
-function addSys(t) {
-  const b = document.getElementById('msgs');
-  b.innerHTML += `<div class="sys">${t}</div>`;
-  b.scrollTop = b.scrollHeight;
-}
-
-function addChat(t, c) {
-  const b = document.getElementById('msgs');
-  b.innerHTML += `<div class="m ${c}">${t}</div>`;
-  b.scrollTop = b.scrollHeight;
+  if (socket && socket.connected) socket.emit('register-profile', myProfile);
 }
 
 function resetUI(showFind) {
@@ -143,6 +185,7 @@ function resetUI(showFind) {
 }
 
 function findMatch() {
+  if (!socket || !socket.connected) return alert("सर्व्हरशी कनेक्ट होत आहे, २ सेकंद थांबा!");
   resetUI(false);
   document.getElementById('b-find').style.display = 'none';
   document.getElementById('b-next').style.display = 'inline-block';
@@ -152,86 +195,30 @@ function findMatch() {
 }
 
 function stopCall() {
-  socket.emit('stop-match');
+  if (socket) socket.emit('stop-match');
   resetUI(true);
   document.getElementById('wait-txt').innerHTML = "कॉल थांबवला आहे.";
 }
 
 function makePC() {
   pc = new RTCPeerConnection(rtcCfg);
-  if (localStream) {
-    localStream.getTracks().forEach(t => pc.addTrack(t, localStream));
-  }
+  if (localStream) localStream.getTracks().forEach(t => pc.addTrack(t, localStream));
   pc.ontrack = e => {
     const rv = document.getElementById('rv');
     rv.srcObject = e.streams[0];
     rv.style.display = 'block';
-    rv.play().catch(err => console.log(err));
+    rv.play().catch(() => {});
     document.getElementById('wait-txt').style.display = 'none';
   };
-  pc.onicecandidate = e => { if (e.candidate) socket.emit('ice-candidate', e.candidate); };
+  pc.onicecandidate = e => { if (e.candidate && socket) socket.emit('ice-candidate', e.candidate); };
 }
-
-socket.on('online-count', c => document.getElementById('cnt').innerText = c);
-socket.on('waiting', () => addSys('⏳ कोणीतरी ऑनलाइन येण्याची वाट पाहत आहोत...'));
-
-socket.on('match-found', async ({ initiator, partner }) => {
-  currentPartner = partner;
-  document.getElementById('p-name').innerText = `❤️ ${partner.name}`;
-  document.getElementById('p-city').innerText = `📍 शहर: ${partner.city}`;
-  document.getElementById('minp').disabled = false;
-  document.getElementById('bsend').disabled = false;
-  document.getElementById('b-add').style.display = 'inline-block';
-  addSys(`✅ ${partner.name} (${partner.city}) जोडले गेले आहेत!`);
-  makePC();
-  if (initiator) {
-    const offer = await pc.createOffer();
-    await pc.setLocalDescription(offer);
-    socket.emit('offer', offer);
-  }
-});
-
-socket.on('offer', async offer => {
-  if (!pc) makePC();
-  await pc.setRemoteDescription(new RTCSessionDescription(offer));
-  const ans = await pc.createAnswer();
-  await pc.setLocalDescription(ans);
-  socket.emit('answer', ans);
-});
-
-socket.on('answer', async ans => { if (pc) await pc.setRemoteDescription(new RTCSessionDescription(ans)); });
-socket.on('ice-candidate', async c => { if (pc) try { await pc.addIceCandidate(new RTCIceCandidate(c)); } catch(e){} });
-socket.on('chat-message', m => addChat(m, 'th'));
-
-socket.on('partner-disconnected', () => {
-  addSys('❌ समोरची व्यक्ती निघून गेली.');
-  resetUI(true);
-  document.getElementById('wait-txt').innerHTML = "समोरची व्यक्ती निघून गेली. पुन्हा Find Match दाबा.";
-});
 
 function sendMsg() {
   const i = document.getElementById('minp');
-  if (!i.value.trim()) return;
+  if (!i.value.trim() || !socket) return;
   socket.emit('chat-message', i.value.trim());
   addChat(i.value.trim(), 'me');
   i.value = '';
 }
 
 function addFriend() {
-  if (!currentPartner) return;
-  const label = `${currentPartner.name} (${currentPartner.city})`;
-  if (!friends.includes(label)) {
-    friends.push(label);
-    localStorage.setItem('vc_friends', JSON.stringify(friends));
-    updateFriendsUI();
-    socket.emit('chat-message', '🤝 मी तुम्हाला Friend लिस्टमध्ये जोडले आहे!');
-    addSys(`⭐ ${label} तुमचे Friend झाले!`);
-  }
-}
-
-function updateFriendsUI() {
-  document.getElementById('f-list').innerText = friends.length ? '⭐ Friends: ' + friends.join(', ') : 'Friends: कोणीही नाही';
-}
-</script>
-</body>
-</html>
