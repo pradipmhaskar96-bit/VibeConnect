@@ -222,3 +222,16 @@ function sendMsg() {
 }
 
 function addFriend() {
+  if (!currentPartner) return;
+  const label = currentPartner.name + ' (' + currentPartner.city + ')';
+  if (!friends.includes(label)) {
+    friends.push(label);
+    localStorage.setItem('vc_friends', JSON.stringify(friends));
+    updateFriendsUI();
+    if (socket) socket.emit('chat-message', '🤝 मी तुम्हाला Friend लिस्टमध्ये जोडले आहे!');
+    addSys('⭐ ' + label + ' तुमचे Friend झाले!');
+  }
+}
+</script>
+</body>
+</html>
