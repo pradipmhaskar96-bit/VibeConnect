@@ -1,3 +1,6 @@
+import eventlet
+eventlet.monkey_patch()
+
 import os
 from flask import Flask, send_from_directory, request
 from flask_socketio import SocketIO, emit
@@ -5,91 +8,88 @@ from flask_socketio import SocketIO, emit
 app = Flask(__name__, static_folder="public")
 socketio = SocketIO(app, cors_allowed_origins="*", async_mode="eventlet")
 
-waiting_queue = []
+waiting_user = None
 pairs = {}
-user_profiles = {}
-
-def clean_pair(sid):
-    partner = pairs.pop(sid, None)
-    if partner:
-        pairs.pop(partner, None)
-        emit("partner-left", to=partner)
-    if sid in waiting_queue:
-        waiting_queue.remove(sid)
+profiles = {}
 
 @app.route("/")
 def index():
     return send_from_directory("public", "index.html")
 
+def cleanup_user(sid):
+    global waiting_user
+    if waiting_user == sid:
+        waiting_user = None
+    partner = pairs.pop(sid, None)
+    if partner:
+        pairs.pop(partner, None)
+        emit("partner-disconnected", to=partner)
+
 @socketio.on("connect")
 def on_connect():
-    emit("online-count", len(user_profiles) + 1, broadcast=True)
+    emit("online-count", len(socketio.server.eio.sockets), broadcast=True)
 
 @socketio.on("register-profile")
 def on_register(data):
-    sid = request.sid
-    user_profiles[sid] = {
+    profiles[request.sid] = {
         "name": str(data.get("name", "Guest"))[:25],
         "city": str(data.get("city", "Global"))[:25],
-        "bio": str(data.get("bio", "Looking to make new friends!"))[:80]
+        "bio": str(data.get("bio", ""))[:80]
     }
-    emit("online-count", len(user_profiles), broadcast=True)
 
 @socketio.on("find-match")
 def on_find():
+    global waiting_user
     sid = request.sid
-    clean_pair(sid)
-    while waiting_queue:
-        candidate = waiting_queue.pop(0)
-        if candidate != sid and candidate in user_profiles:
-            pairs[sid] = candidate
-            pairs[candidate] = sid
-            p1 = user_profiles.get(sid, {"name": "Friend", "city": "Global", "bio": ""})
-            p2 = user_profiles.get(candidate, {"name": "Friend", "city": "Global", "bio": ""})
-            emit("match-found", {"initiator": True, "partner": p2}, to=sid)
-            emit("match-found", {"initiator": False, "partner": p1}, to=candidate)
-            return
-    waiting_queue.append(sid)
-    emit("waiting", to=sid)
+    cleanup_user(sid)
+    if waiting_user and waiting_user != sid:
+        partner = waiting_user
+        waiting_user = None
+        pairs[sid] = partner
+        pairs[partner] = sid
+        p1 = profiles.get(sid, {"name": "User", "city": "Global", "bio": ""})
+        p2 = profiles.get(partner, {"name": "User", "city": "Global", "bio": ""})
+        emit("match-found", {"initiator": True, "partner": p2}, to=sid)
+        emit("match-found", {"initiator": False, "partner": p1}, to=partner)
+    else:
+        waiting_user = sid
+        emit("waiting", to=sid)
 
-@socketio.on("signal")
-def on_signal(data):
+@socketio.on("offer")
+def on_offer(offer):
     partner = pairs.get(request.sid)
     if partner:
-        emit("signal", data, to=partner)
+        emit("offer", offer, to=partner)
 
-@socketio.on("chat-msg")
+@socketio.on("answer")
+def on_answer(answer):
+    partner = pairs.get(request.sid)
+    if partner:
+        emit("answer", answer, to=partner)
+
+@socketio.on("ice-candidate")
+def on_ice(cand):
+    partner = pairs.get(request.sid)
+    if partner:
+        emit("ice-candidate", cand, to=partner)
+
+@socketio.on("chat-message")
 def on_chat(msg):
     partner = pairs.get(request.sid)
     if partner:
-        emit("chat-msg", str(msg)[:500], to=partner)
-
-@socketio.on("friend-req")
-def on_friend_req():
-    partner = pairs.get(request.sid)
-    if partner:
-        sender = user_profiles.get(request.sid, {"name": "User", "city": "Global"})
-        emit("friend-req", sender, to=partner)
-
-@socketio.on("friend-accept")
-def on_friend_accept():
-    partner = pairs.get(request.sid)
-    if partner:
-        accepter = user_profiles.get(request.sid, {"name": "User", "city": "Global"})
-        emit("friend-accepted", accepter, to=partner)
+        emit("chat-message", str(msg)[:500], to=partner)
 
 @socketio.on("stop-match")
 def on_stop():
-    clean_pair(request.sid)
+    cleanup_user(request.sid)
 
 @socketio.on("disconnect")
 def on_disconnect():
     sid = request.sid
-    clean_pair(sid)
-    user_profiles.pop(sid, None)
-    emit("online-count", len(user_profiles), broadcast=True)
+    cleanup_user(sid)
+    profiles.pop(sid, None)
+    emit("online-count", max(0, len(socketio.server.eio.sockets) - 1), broadcast=True)
 
 if __name__ == "__main__":
     port = int(os.environ.get("PORT", 3000))
-    print(f"VibeConnect Global Server LIVE on port {port}")
-    socketio.run(app, host="0.0.0.0", port=port, allow_unsafe_werkzeug=True)
+    socketio.run(app, host="0.0.0.0", port=port)
