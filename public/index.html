@@ -78,7 +78,9 @@ button:disabled{opacity:0.5;cursor:not-allowed}
 
 <script>
 const socket = io();
-let localStream = null, pc = null, currentPartner = null;
+var localStream = null;
+var pc = null;
+var currentPartner = null;
 const friends = JSON.parse(localStorage.getItem('vc_friends') || '[]');
 updateFriendsUI();
 
@@ -99,18 +101,18 @@ async function startApp() {
     try {
       localStream = await navigator.mediaDevices.getUserMedia({ video: true, audio: false });
     } catch (e2) {
-      addSys("⚠️ कॅमेरा सुरू झाला नाही: " + e2.name);
+      addSys("⚠️ कॅमेरा एरर: " + e2.message);
     }
   }
 
   if (localStream) {
     const lv = document.getElementById('lv');
     lv.srcObject = localStream;
-    lv.play().catch(()=>{});
-    addSys("📷 तुमचा कॅमेरा सुरू झाला आहे!");
+    lv.play().catch(e => console.log(e));
+    addSys("📷 कॅमेरा सुरू झाला आहे!");
   }
 
-  socket.emit('register-profile', { name, city, bio: '' });
+  socket.emit('register-profile', { name: name, city: city, bio: '' });
 }
 
 function addSys(t) {
@@ -118,6 +120,7 @@ function addSys(t) {
   b.innerHTML += `<div class="sys">${t}</div>`;
   b.scrollTop = b.scrollHeight;
 }
+
 function addChat(t, c) {
   const b = document.getElementById('msgs');
   b.innerHTML += `<div class="m ${c}">${t}</div>`;
@@ -156,12 +159,14 @@ function stopCall() {
 
 function makePC() {
   pc = new RTCPeerConnection(rtcCfg);
-  if (localStream) localStream.getTracks().forEach(t => pc.addTrack(t, localStream));
+  if (localStream) {
+    localStream.getTracks().forEach(t => pc.addTrack(t, localStream));
+  }
   pc.ontrack = e => {
     const rv = document.getElementById('rv');
     rv.srcObject = e.streams[0];
     rv.style.display = 'block';
-    rv.play().catch(()=>{});
+    rv.play().catch(err => console.log(err));
     document.getElementById('wait-txt').style.display = 'none';
   };
   pc.onicecandidate = e => { if (e.candidate) socket.emit('ice-candidate', e.candidate); };
@@ -193,9 +198,11 @@ socket.on('offer', async offer => {
   await pc.setLocalDescription(ans);
   socket.emit('answer', ans);
 });
+
 socket.on('answer', async ans => { if (pc) await pc.setRemoteDescription(new RTCSessionDescription(ans)); });
 socket.on('ice-candidate', async c => { if (pc) try { await pc.addIceCandidate(new RTCIceCandidate(c)); } catch(e){} });
 socket.on('chat-message', m => addChat(m, 'th'));
+
 socket.on('partner-disconnected', () => {
   addSys('❌ समोरची व्यक्ती निघून गेली.');
   resetUI(true);
